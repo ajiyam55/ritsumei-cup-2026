@@ -80,6 +80,7 @@ const ENTRY_OPEN_PROPERTY = "entryOpen"; // 応募の公開/非公開(未設定�
 const SEATS_VISIBLE_PROPERTY = "seatsVisible"; // 座席表の表示/非表示(未設定なら非表示=準備中)
 const RESULTS_PUBLISHED_PROPERTY = "resultsPublished"; // 結果発表の公開/非公開(未設定なら非公開)
 const RESULTS_PROPERTY = "results";                    // 結果発表の中身(1〜3位と企業賞)をJSONで保存
+const MAX_RECIPIENTS = 20; // 1つの賞の受賞者の上限
 const MAX_AWARDS = 30;
 const FLAGS_CACHE_KEY = "site_flags";
 const FLAGS_CACHE_SECONDS = 10;
@@ -378,7 +379,7 @@ function cleanText(value, max) {
   return String(value === undefined || value === null ? "" : value).trim().slice(0, max || 80);
 }
 
-// 保存してある内容を { podium: [{number,name} ×3], awards: [{title,number,name}…] } の形で返す
+// 保存してある内容を { podium: [{number,name} ×3], awards: [{title, recipients:[{number,name}…]}…] } の形で返す
 function readResults() {
   let stored = {};
   try { stored = JSON.parse(PropertiesService.getScriptProperties().getProperty(RESULTS_PROPERTY) || "{}") || {}; } catch (ignore) { stored = {}; }
@@ -390,11 +391,14 @@ function normalizeResults(raw) {
     const item = (raw && Array.isArray(raw.podium) && raw.podium[index]) || {};
     return { number: cleanText(item.number, 10), name: cleanText(item.name, 80) };
   });
-  const awards = (raw && Array.isArray(raw.awards) ? raw.awards : []).slice(0, MAX_AWARDS).map(item => ({
-    title: cleanText(item && item.title, 60),
-    number: cleanText(item && item.number, 10),
-    name: cleanText(item && item.name, 80)
-  })).filter(item => item.title || item.number || item.name);
+  // 賞ごとに受賞者は何人でもよい(recipients)。古い形({title, number, name})で保存されていたものも読める
+  const awards = (raw && Array.isArray(raw.awards) ? raw.awards : []).slice(0, MAX_AWARDS).map(item => {
+    const source = item && Array.isArray(item.recipients) ? item.recipients : [item || {}];
+    const recipients = source.slice(0, MAX_RECIPIENTS)
+      .map(person => ({ number: cleanText(person && person.number, 10), name: cleanText(person && person.name, 80) }))
+      .filter(person => person.number || person.name);
+    return { title: cleanText(item && item.title, 60), recipients };
+  }).filter(item => item.title || item.recipients.length);
   return { podium, awards };
 }
 

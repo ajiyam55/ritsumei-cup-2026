@@ -478,6 +478,7 @@
     });
 
     // ===== 結果発表の内容(1〜3位・企業賞)の入力 =====
+    var MAX_RECIPIENTS = 20; // Code.gs と同じ値
     var MAX_AWARDS = 30;
     var resPodiumEl = document.getElementById("res-podium");
     var resAwardsEl = document.getElementById("res-awards");
@@ -491,22 +492,38 @@
         '<input class="res-name" type="text" placeholder="機体名" value="' + escapeHtml(item.name) + '" aria-label="' + rank + '位の機体名"></div>';
     }
 
+    function personRowHtml(person) {
+      return '<div class="res-row" data-person>' +
+        '<input class="res-num" type="text" inputmode="numeric" placeholder="機体番号" value="' + escapeHtml(person.number) + '" aria-label="機体番号">' +
+        '<input class="res-name" type="text" placeholder="機体名" value="' + escapeHtml(person.name) + '" aria-label="機体名">' +
+        '<button type="button" class="secondary res-person-del" aria-label="この人を外す">外す</button></div>';
+    }
+
+    // 賞1つ = 賞の名前の行 + 受賞者の行(何人でも) + 「人を追加」。古い形({number, name})で保存されたものも読める
     function awardRowHtml(item) {
-      return '<div class="res-row" data-award>' +
+      var people = item.recipients || [{ number: item.number || "", name: item.name || "" }];
+      if (!people.length) people = [{ number: "", name: "" }];
+      return '<div class="res-award" data-award>' +
+        '<div class="res-row res-award-head">' +
         '<input class="res-title" type="text" placeholder="賞の名前(例: ○○株式会社賞)" value="' + escapeHtml(item.title) + '" aria-label="賞の名前">' +
-        '<input class="res-num" type="text" inputmode="numeric" placeholder="機体番号" value="' + escapeHtml(item.number) + '" aria-label="機体番号">' +
-        '<input class="res-name" type="text" placeholder="機体名" value="' + escapeHtml(item.name) + '" aria-label="機体名">' +
-        '<button type="button" class="secondary res-del" aria-label="この賞を削除">削除</button></div>';
+        '<span class="res-tools">' +
+        '<button type="button" class="secondary res-up" aria-label="1つ上へ">↑</button>' +
+        '<button type="button" class="secondary res-down" aria-label="1つ下へ">↓</button>' +
+        '<button type="button" class="secondary res-insert" aria-label="この下に賞を追加">この下に賞を追加</button>' +
+        '<button type="button" class="secondary res-del" aria-label="この賞を削除">賞を削除</button></span></div>' +
+        '<div class="res-people">' + people.map(personRowHtml).join("") + '</div>' +
+        '<div class="res-row"><button type="button" class="secondary res-person-add">＋ 人を追加</button></div></div>';
     }
 
     function renderResults(results) {
       resPodiumEl.innerHTML = [1, 2, 3].map(function (rank) { return podiumRowHtml(rank, results.podium[rank - 1] || { number: "", name: "" }); }).join("");
       resAwardsEl.innerHTML = results.awards.map(awardRowHtml).join("");
+      refreshAwardTools();
       // 保存済みの名前は「手で決めた名前」として扱い、呼び出しで上書きしない
       resultRows().forEach(function (row) { if (nameInput(row).value) nameInput(row).dataset.manual = "1"; });
     }
 
-    function resultRows() { return Array.prototype.slice.call(document.querySelectorAll("#res-podium .res-row, #res-awards .res-row")); }
+    function resultRows() { return Array.prototype.slice.call(document.querySelectorAll("#res-podium .res-row, #res-awards [data-person]")); }
     function numInput(row) { return row.querySelector(".res-num"); }
     function nameInput(row) { return row.querySelector(".res-name"); }
 
@@ -516,8 +533,13 @@
           var row = resPodiumEl.querySelector('[data-podium="' + rank + '"]');
           return { number: numInput(row).value.trim(), name: nameInput(row).value.trim() };
         }),
-        awards: Array.prototype.slice.call(resAwardsEl.querySelectorAll("[data-award]")).map(function (row) {
-          return { title: row.querySelector(".res-title").value.trim(), number: numInput(row).value.trim(), name: nameInput(row).value.trim() };
+        awards: Array.prototype.slice.call(resAwardsEl.querySelectorAll("[data-award]")).map(function (award) {
+          return {
+            title: award.querySelector(".res-title").value.trim(),
+            recipients: Array.prototype.slice.call(award.querySelectorAll("[data-person]")).map(function (row) {
+              return { number: numInput(row).value.trim(), name: nameInput(row).value.trim() };
+            })
+          };
         })
       };
     }
@@ -550,10 +572,28 @@
       }).then(function () { button.disabled = false; });
     });
 
-    document.getElementById("res-add").addEventListener("click", function () {
+    // 賞の並び替えボタン: 一番上の「↑」と一番下の「↓」は押せなくする
+    function refreshAwardTools() {
+      var rows = resAwardsEl.querySelectorAll("[data-award]");
+      rows.forEach(function (row, index) {
+        row.querySelector(".res-up").disabled = index === 0;
+        row.querySelector(".res-down").disabled = index === rows.length - 1;
+        var people = row.querySelectorAll("[data-person]");
+        people.forEach(function (person) { person.querySelector(".res-person-del").disabled = people.length <= 1; });
+      });
+    }
+
+    // 賞の行を足す。after が無ければ一番下、あればその行の下に入れて、賞の名前の欄にカーソルを置く
+    function addAward(after) {
       if (resAwardsEl.querySelectorAll("[data-award]").length >= MAX_AWARDS) { resStatus("賞は " + MAX_AWARDS + " 件までです。", "warn"); return; }
-      resAwardsEl.insertAdjacentHTML("beforeend", awardRowHtml({ title: "", number: "", name: "" }));
-    });
+      var html = awardRowHtml({ title: "", recipients: [{ number: "", name: "" }] });
+      if (after) after.insertAdjacentHTML("afterend", html); else resAwardsEl.insertAdjacentHTML("beforeend", html);
+      refreshAwardTools();
+      var row = after ? after.nextElementSibling : resAwardsEl.lastElementChild;
+      row.querySelector(".res-title").focus();
+    }
+
+    document.getElementById("res-add").addEventListener("click", function () { addAward(null); });
 
     document.querySelector("#res-podium").addEventListener("input", markManual);
     document.querySelector("#res-awards").addEventListener("input", markManual);
@@ -562,8 +602,23 @@
     }
 
     resAwardsEl.addEventListener("click", function (event) {
-      var del = event.target.closest(".res-del");
-      if (del) del.closest(".res-row").remove();
+      var button = event.target.closest("button");
+      if (!button) return;
+      var award = button.closest(".res-award");
+      if (button.classList.contains("res-person-add")) {
+        var list = award.querySelector(".res-people");
+        if (list.children.length >= MAX_RECIPIENTS) { resStatus("1つの賞の受賞者は " + MAX_RECIPIENTS + " 人までです。", "warn"); return; }
+        list.insertAdjacentHTML("beforeend", personRowHtml({ number: "", name: "" }));
+        list.lastElementChild.querySelector(".res-num").focus();
+      } else if (button.classList.contains("res-person-del")) {
+        button.closest("[data-person]").remove();
+      } else if (button.classList.contains("res-del")) award.remove();
+      else if (button.classList.contains("res-up") && award.previousElementSibling) award.parentNode.insertBefore(award, award.previousElementSibling);
+      else if (button.classList.contains("res-down") && award.nextElementSibling) award.parentNode.insertBefore(award.nextElementSibling, award);
+      else if (button.classList.contains("res-insert")) addAward(award);
+      else return;
+      refreshAwardTools();
+      resStatus("並びや内容を変えました。「保存」を押すと反映されます。", "");
     });
 
     // 機体番号から名前を呼び出す(ボタンを押したときだけAPIを使う)

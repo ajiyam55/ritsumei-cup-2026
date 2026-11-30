@@ -158,4 +158,10 @@
   .res-num { flex: 0 0 7em; }
   .res-name { flex: 1 1 12em; }
   .res-title { flex: 1 1 100%; }
+  .res-award { margin: 8px 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+  .res-award-head .res-title { flex: 1 1 12em; }
+  .res-people .res-row { padding-left: 14px; }
+  .res-person-add { min-height: 34px; }
+  .res-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+  .res-tools button { min-height: 34px; padding: 0 12px; }
   .res-del { flex: 0 0 auto; min-height: 34px; padding: 0 12px; }
