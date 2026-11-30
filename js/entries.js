@@ -51,7 +51,7 @@
     /* トーナメント進出者: 行を薄い黄色にして、機体番号の前にオレンジの二重丸をつける */
     .entries-table tbody tr.qualified td{background:#fff8d6}
     /* 印は、番号と同じ文字(◯)として入れる。番号と同じ大きさで拡大・縮小され、縦位置も文字なので番号と同じになる */
-    .qual-mark{color:#ee7d00;font-weight:bold;font-size:.9em;margin-right:.2em}
+    .qual-mark{color:#ee7d00;-webkit-text-stroke:.08em #ee7d00;font-weight:bold;font-size:.9em;margin-right:.2em}
     .entries-legend{display:flex;align-items:center;margin:0 0 6px;font-size:.8rem;line-height:1.4;color:#555}
     .entries-legend .qual-mark{flex:none;margin:0 .3em 0 0}
     @media (min-width:768px){
