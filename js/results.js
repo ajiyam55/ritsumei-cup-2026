@@ -109,6 +109,9 @@
     var tries = 0;
     (function waitFlags() {
       if (window.RRST_FLAGS_READY) {
+        // 前回の内容があれば先に出し、APIから最新が届いたら入れ替える(待ち時間のちらつきを防ぐ)
+        var cached = window.RRST_FLAGS_CACHED;
+        if (cached && cached.resultsPublished === true && cached.results) render(cached.results);
         window.RRST_FLAGS_READY.then(function () {
           var flags = window.RRST_FLAGS || {};
           if (flags.resultsPublished === true && flags.results) render(flags.results);

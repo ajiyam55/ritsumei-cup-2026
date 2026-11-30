@@ -160,23 +160,44 @@
     }
   }
 
-  // data-show-if="entryOpen" の付いた要素(HTMLには display:none を付けておく)を、APIの値に合わせて出し入れする。
+  // 前回読んだ公開設定(flags)をブラウザに覚えておき、次に開いたときはまずそれで表示する(読み込み待ちのちらつきを防ぐ)。
+  // 本物の値がAPIから届いたら、すぐに上書きする。覚えておくのは、同じAPIのURLのものだけ(30日まで)。
+  var FLAGS_CACHE_KEY = "rrst-flags";
+  var FLAGS_CACHE_MAX_AGE = 30 * 24 * 60 * 60 * 1000;
+  function readFlagsCache(apiUrl) {
+    try {
+      var saved = JSON.parse(localStorage.getItem(FLAGS_CACHE_KEY) || "null");
+      if (saved && saved.api === apiUrl && saved.flags && typeof saved.t === "number" && Date.now() - saved.t < FLAGS_CACHE_MAX_AGE) return saved.flags;
+    } catch (ignore) { /* 使えないブラウザ(プライベート表示など)では覚えない */ }
+    return null;
+  }
+  function writeFlagsCache(apiUrl, flags) {
+    try { localStorage.setItem(FLAGS_CACHE_KEY, JSON.stringify({ api: apiUrl, t: Date.now(), flags: flags })); } catch (ignore) { /* 覚えられなくても動く */ }
+  }
+
+  // data-show-if="entryOpen" の付いた要素(HTMLには display:none を付けておく)を、公開設定に合わせて出し入れする。
   // そういう要素があるページだけ、軽いAPI(mode=flags。シートは読まない)を1回呼ぶ。
   function loadFlags(settings) {
     var shows = document.querySelectorAll("[data-show-if]");
     var needsFlags = shows.length || document.querySelector("[data-seats-link], [data-needs-flags]");
     if (!needsFlags || !settings.apiUrl) return;
+    function apply(flags) {
+      applySeats(flags && flags.seatsVisible === true); // 読めない・未設定のときは準備中
+      for (var j = 0; j < shows.length; j++) {
+        shows[j].style.display = flags && flags[shows[j].getAttribute("data-show-if")] === true ? "" : "none";
+      }
+    }
+    var cached = readFlagsCache(settings.apiUrl);
+    if (cached) { window.RRST_FLAGS_CACHED = cached; apply(cached); } // 先に前回の状態で表示
     var url = settings.apiUrl + (settings.apiUrl.indexOf("?") >= 0 ? "&" : "?") + "mode=flags";
     window.RRST_FLAGS_READY = fetch(url)
       .then(function (res) { return res.json(); })
       .then(function (flags) {
         window.RRST_FLAGS = flags || {};
-        applySeats(flags && flags.seatsVisible === true); // 読めない・未設定のときは準備中
-        for (var j = 0; j < shows.length; j++) {
-          shows[j].style.display = flags && flags[shows[j].getAttribute("data-show-if")] === true ? "" : "none";
-        }
+        apply(flags);
+        if (flags && typeof flags === "object" && !flags.error) writeFlagsCache(settings.apiUrl, flags);
       })
-      .catch(function (err) { console.warn("公開設定(flags)を読めなかったので、応募は隠したままです:", err); });
+      .catch(function (err) { console.warn("公開設定(flags)を読めなかったので、前回の状態(なければ非表示)のままです:", err); });
   }
 
   window.RRST_DEFAULT_SETTINGS = clone(DEFAULTS);
