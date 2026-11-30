@@ -27,6 +27,9 @@
     "#results .awards-heading{margin:26px 0 12px;padding-bottom:6px;border-bottom:2px solid var(--primary);color:var(--primary);font-size:1.15rem}",
     "#results .awards{display:flex;flex-direction:column;gap:8px;list-style:none;margin:0;padding:0}",
     "#results .award{padding:14px 16px;border:1px solid #e4dcde;border-left:5px solid var(--winner,#c58a18);border-radius:8px;background:#fffdf8;font-size:1.05rem;justify-content:flex-start}",
+    "#results .award-multi{display:block}",
+    "#results .award-head{margin-bottom:6px}",
+    "#results .award-person{padding:2px 0}",
     "#results .award-title{color:#7a5a10;font-size:.8em;font-weight:bold}",
     "#results .award-name{font-weight:bold}"
   ].join("\n");
@@ -74,13 +77,21 @@
         }).join("") + "</ol>"
       : "";
 
-    var awards = (results.awards || []).filter(function (item) { return item && (item.name || item.number); });
+    // 受賞者が1人なら「賞の名前 名前 番号」を1行に。2人以上なら、賞の名前の下に1人ずつ1行で並べる
+    var awards = (results.awards || []).map(function (item) {
+      var people = item.recipients || [{ number: item.number, name: item.name }]; // 古い形の保存内容も表示できる
+      return { title: item.title, people: people.filter(function (p) { return p && (p.name || p.number); }) };
+    }).filter(function (item) { return item.people.length; });
+    function personHtml(p) {
+      return '<span class="award-name">' + esc(p.name || (p.number + "番")) + "</span>" +
+        (p.name && p.number ? '<span class="award-num">' + esc(p.number) + "番</span>" : "");
+    }
     awardsEl.innerHTML = awards.length
       ? '<h3 class="awards-heading">企業賞</h3><ul class="awards">' + awards.map(function (item) {
-          return '<li class="award fit-row">' +
-            (item.title ? '<span class="award-title">' + esc(item.title) + "</span>" : "") +
-            '<span class="award-name">' + esc(item.name || (item.number + "番")) + "</span>" +
-            (item.name && item.number ? '<span class="award-num">' + esc(item.number) + "番</span>" : "") + "</li>";
+          var title = item.title ? '<span class="award-title">' + esc(item.title) + "</span>" : "";
+          if (item.people.length === 1) return '<li class="award fit-row">' + title + personHtml(item.people[0]) + "</li>";
+          return '<li class="award award-multi">' + (title ? '<div class="award-head">' + title + "</div>" : "") +
+            item.people.map(function (p) { return '<div class="fit-row award-person">' + personHtml(p) + "</div>"; }).join("") + "</li>";
         }).join("") + "</ul>"
       : "";
     fitAll();
