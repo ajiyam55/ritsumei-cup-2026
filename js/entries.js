@@ -50,9 +50,10 @@
     .entries-table .narrow{width:1%;white-space:nowrap;text-align:center}
     /* トーナメント進出者: 行を薄い黄色にして、機体番号の前にオレンジの二重丸をつける */
     .entries-table tbody tr.qualified td{background:#fff8d6}
-    .qual-mark{display:inline-block;box-sizing:border-box;width:14px;height:14px;margin-right:.5em;border:2px solid #ee7d00;border-radius:50%;background:transparent;vertical-align:middle;position:relative;top:-1px}
+    /* 印の縦位置: 「middle」は端末のフォントによって数字の中心からずれるので、数字の高さの中心(文字の高さの約0.33倍)に合わせる */
+    .qual-mark{display:inline-block;box-sizing:border-box;width:14px;height:14px;margin-right:.5em;border:2px solid #ee7d00;border-radius:50%;background:transparent;vertical-align:calc(.33em - 7px)}
     .entries-legend{display:flex;align-items:center;margin:0 0 6px;font-size:.8rem;line-height:1.4;color:#555}
-    .entries-legend .qual-mark{flex:none;top:0;margin:0 .4em 0 0}
+    .entries-legend .qual-mark{flex:none;margin:0 .4em 0 0}
     @media (min-width:768px){
       .entries-frame{overflow-x:hidden}
       .entries-table{width:100%}
