@@ -16,11 +16,31 @@
     mode: "league",          // "league" = リーグ戦→トーナメント / "tournamentOnly" = リーグ無し(出場者を手で決めたトーナメントだけ)
     apiUrl: "",              // API(Apps Script のウェブアプリURL。次の試合・呼び出し・トーナメント表など全部これ1つ)
     entryFormUrl: "",        // 応募フォーム(Googleフォーム)のURL
+    rules: null,             // ルール説明(null = index.html に直接書いた文章のまま)。形は normalize() を見る
     wins: { "1回戦": 1, "2回戦": 2, "3回戦": 2, "4回戦": 2, "5回戦": 2, "準々決勝": 2, "準決勝": 2, "最終戦": 2 }
   };
   var FALLBACK_WINS = 2; // 設定に無い回戦は、この本数先取
 
   function clone(value) { return JSON.parse(JSON.stringify(value)); }
+
+  // ルール説明。書かれていなければ null(index.html の文章をそのまま使う)
+  //   intro: 最初の文章(1行=1段落) / heading: 変更点の見出し / changes: 変更点(1行=1項目)
+  //   どれも **太字**、[改行] が使える。「第31回」「2026年大会」などの年や回も、ここに直接書く(自動では変わらない)
+  function normalizeRules(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    function lines(list, max) {
+      var out = [];
+      if (Array.isArray(list)) list.slice(0, 50).forEach(function (item) {
+        if (typeof item === "string" && item.trim()) out.push(item.trim().slice(0, max));
+      });
+      return out;
+    }
+    return {
+      intro: lines(raw.intro, 300),
+      heading: typeof raw.heading === "string" ? raw.heading.trim().slice(0, 200) : "",
+      changes: lines(raw.changes, 500)
+    };
+  }
 
   // 変な値が入っていても、使える値だけを取り出す
   function normalize(raw) {
@@ -34,6 +54,7 @@
     if (Number.isInteger(edition) && edition >= 1 && edition <= 999) out.edition = edition;
     if (typeof raw.apiUrl === "string" && /^https:\/\/script\.google\.com\/\S+$/.test(raw.apiUrl.trim())) out.apiUrl = raw.apiUrl.trim();
     if (typeof raw.entryFormUrl === "string" && /^https?:\/\/\S+$/.test(raw.entryFormUrl.trim())) out.entryFormUrl = raw.entryFormUrl.trim();
+    out.rules = normalizeRules(raw.rules);
     if (raw.mode === "league" || raw.mode === "tournamentOnly") out.mode = raw.mode;
     var courts = Number(raw.courts);
     if (courts === 2 || courts === 3) out.courts = courts;
@@ -63,8 +84,48 @@
     return "";
   }
 
+  function escapeText(text) {
+    return String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+  // 文章を安全にHTMLへ。**太字** と [改行] だけ使える
+  function richText(text) {
+    return escapeText(text).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/\[改行\]/g, "<br>");
+  }
+
+  // <div id="rules-dynamic"> の中身を、settings.txt の rules から作る。rules が無いときは何もしない(HTMLの文章のまま)
+  // 一番下の注意書きは、毎年同じなのでここに固定で入れてある
+  var RULES_NOTICE = "※ 予告なくルール・内容の変更がある場合がございます。予めご了承下さい。";
+  function renderRules(settings) {
+    var host = document.getElementById("rules-dynamic");
+    var rules = settings.rules;
+    if (!host || !rules) return;
+    var html = rules.intro.map(function (line) { return "<p>" + richText(line) + "</p>"; }).join("");
+    if (rules.heading) html += "<h3>" + richText(rules.heading) + "</h3>";
+    if (rules.changes.length) {
+      html += "<ul>" + rules.changes.map(function (item) { return "<li>" + richText(item) + "</li>"; }).join("") + "</ul>";
+    }
+    html += "<h4>" + escapeText(RULES_NOTICE) + "</h4>";
+    host.innerHTML = html;
+  }
+
+  // 座席表が「準備中」のとき、data-seats-link の付いたリンクを押せなくして文字を変える(APIの seatsVisible。大会設定で切り替え)
+  function applySeats(seatsVisible) {
+    if (seatsVisible) return;
+    var links = document.querySelectorAll("[data-seats-link]");
+    for (var i = 0; i < links.length; i++) {
+      links[i].removeAttribute("href");
+      links[i].removeAttribute("target");
+      links[i].style.opacity = "0.55";
+      links[i].style.pointerEvents = "none";
+      links[i].style.cursor = "default";
+      var label = links[i].querySelector(".text");
+      if (label) label.textContent = "座席表は準備中です";
+    }
+  }
+
   // <span data-setting="date-dot"></span> のような目印のある場所に、設定の値を入れる
   function applyToPage(settings) {
+    renderRules(settings);
     // ページのタイトル・画像の説明に入っている「立命杯2026」の年は、開催日の年に自動で合わせる
     var yearText = formatDate(settings.eventDate, "year");
     if (yearText) {
@@ -103,12 +164,14 @@
   // そういう要素があるページだけ、軽いAPI(mode=flags。シートは読まない)を1回呼ぶ。
   function loadFlags(settings) {
     var shows = document.querySelectorAll("[data-show-if]");
-    if (!shows.length || !settings.apiUrl) return;
+    var needsFlags = shows.length || document.querySelector("[data-seats-link], [data-needs-flags]");
+    if (!needsFlags || !settings.apiUrl) return;
     var url = settings.apiUrl + (settings.apiUrl.indexOf("?") >= 0 ? "&" : "?") + "mode=flags";
     window.RRST_FLAGS_READY = fetch(url)
       .then(function (res) { return res.json(); })
       .then(function (flags) {
         window.RRST_FLAGS = flags || {};
+        applySeats(flags && flags.seatsVisible === true); // 読めない・未設定のときは準備中
         for (var j = 0; j < shows.length; j++) {
           shows[j].style.display = flags && flags[shows[j].getAttribute("data-show-if")] === true ? "" : "none";
         }

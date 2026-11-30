@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>更新準備 - 立命杯2026</title>
-  <script src="js/settings.js?v=20261126"></script>
+  <script src="js/settings.js?v=20261202"></script>
   <link rel="stylesheet" href="admin-pages.css?v=20261124">
 </head>
 <body>
@@ -25,13 +25,15 @@
     <h2>はじめに(引き継ぎ)</h2>
     <div class="card">
       <ol class="steps">
-        <li>サークルのサーバーにある<b>前の年のサイトのフォルダ</b>を、まるごとダウンロードする。</li>
-        <li>ダウンロードしたフォルダの<b>名前を新しい年に変える</b>(例: 「2026」→「2027」)。</li>
-        <li><b>VSCode</b> でそのフォルダを開く(VSCode の「ファイル → フォルダーを開く」)。</li>
-        <li>下の「来年度の設定を作る」で文章を作り、VSCode で <span class="path">documents/settings.txt</span> に貼り付けて保存する。</li>
-        <li>Documentsフォルダ内の座席表を更新する。</li>
-        <li>必要に応じて、index.htmlの内容（スケジュール、ルールなど）を変更し、imageフォルダ内も更新する。</li>
-        <li>フォルダごとサーバーにアップロードして完成。くわしい手順は一番下の「反映のしかた」にあります。</li>
+        <li>上の「コピーする」を押す(またはダウンロードする)。</li>
+        <li>
+          <b>新しい年度にするとき</b>: 前の年のサイトのフォルダを<b>丸ごと複製</b>し、フォルダ名に入っている年を新しい年に変える(例: 名前の「2026」→「2027」)。<br>
+          <b>同じ年の設定だけ直すとき</b>: 複製はせず、いまのフォルダをそのまま使う。
+        </li>
+        <li>複製(または手元)のフォルダの <span class="path">documents</span> フォルダにある <span class="path">settings.txt</span> を開き、中身を<b>すべて消して貼り付け</b>て保存する(ダウンロードしたファイルは、同じ名前で上書き)。</li>
+        <li>サークルのサーバーに、そのフォルダを<b>フォルダごとアップロード</b>する。設定だけ直したときは、<span class="path">documents/settings.txt</span> だけを上書きでも構いません。</li>
+        <li>URLリンクに含まれている開催年を変更して開く。<br>更新の場合はサイトを開き直す(変わらないときは、ブラウザの再読み込み。Ctrl+Shift+R)。</li>
+        <li>この画面を開き直して、一番上の「今年度の設定」が作った内容と同じになっていれば完了。</li>
       </ol>
     </div>
 
@@ -96,6 +98,18 @@
         <div class="wins-grid" id="wins-grid"></div>
         <span class="hint">5回戦まで、回戦ごとに決めます(何試合目、のような細かい指定はできません)。人数が少なくて使わない回戦も、書いておいて構いません(使わない回戦は、自動で無視されます)。「最終戦」は最終決戦・決勝・3位決定戦です。</span>
       </div>
+
+      <div class="field">
+        <span class="label">ルール説明</span>
+        <span class="hint">index.html の「ルール」の文章を、ここで書いたもので置き換えます。空のままにすると、index.html に直接書いた文章のままです。「第31回」「2026年大会」などの年や回も、ここに直接書きます(開催年を変えても自動では変わりません)。一番下の「予告なく…」の注意書きは、毎年同じなので自動で付きます。</span>
+        <label class="sub-field" for="rules-intro">最初の文章(1行に1段落)</label>
+        <textarea id="rules-intro" rows="3" spellcheck="false" placeholder="例: 大会規則は第31回かわさきロボット競技大会（2026年大会）のルールに準拠いたします。"></textarea>
+        <label class="sub-field" for="rules-heading">変更点の見出し</label>
+        <input type="text" id="rules-heading" class="url-input" placeholder="例: ＜第31回かわさきロボット競技大会と本大会との変更点について＞">
+        <label class="sub-field" for="rules-changes">変更点(1行に1項目)</label>
+        <textarea id="rules-changes" rows="9" spellcheck="false" placeholder="例: 機体の修理時間は３分です。経過後の延長はできません。"></textarea>
+        <span class="hint">**こう書く**と太字、[改行] と書くとその場所で改行になります。</span>
+      </div>
     </div>
 
     <h3>作られた設定の文章</h3>
@@ -116,7 +130,7 @@
         </li>
         <li>複製(または手元)のフォルダの <span class="path">documents</span> フォルダにある <span class="path">settings.txt</span> を開き、中身を<b>すべて消して貼り付け</b>て保存する(ダウンロードしたファイルは、同じ名前で上書き)。</li>
         <li>サークルのサーバーに、そのフォルダを<b>フォルダごとアップロード</b>する。設定だけ直したときは、<span class="path">documents/settings.txt</span> だけを上書きでも構いません。</li>
-        <li>URLリンクに含まれている開催年を変更して開く。<br>更新の場合はサイトを開き直す(変わらないときは、ブラウザの再読み込み。Ctrl+Shift+R)。</li>
+        <li>サイトを開き直す(変わらないときは、ブラウザの再読み込み。Ctrl+Shift+R)。</li>
         <li>この画面を開き直して、一番上の「今年度の設定」が作った内容と同じになっていれば完了。</li>
       </ol>
       <p class="note">
@@ -175,6 +189,17 @@
       }).join("");
     }
 
+    // ルール説明の入力欄。何も書いていなければ null(= settings.txt に rules を書かない)
+    function readRules() {
+      function lines(id) {
+        return document.getElementById(id).value.split(/\r?\n/).map(function (line) { return line.trim(); }).filter(Boolean);
+      }
+      var intro = lines("rules-intro"), changes = lines("rules-changes");
+      var heading = document.getElementById("rules-heading").value.trim();
+      if (!intro.length && !heading && !changes.length) return null;
+      return { intro: intro, heading: heading, changes: changes };
+    }
+
     function readForm() {
       var courtsInput = document.querySelector('input[name="courts"]:checked');
       var wins = {};
@@ -189,6 +214,7 @@
         courts: courtsInput ? Number(courtsInput.value) : 3,
         apiUrl: document.getElementById("api-url").value.trim(),
         entryFormUrl: document.getElementById("entry-form-url").value.trim(),
+        rules: readRules(),
         wins: wins
       };
     }
@@ -199,6 +225,10 @@
       editionTouched = settings.edition !== Number(settings.eventDate.slice(0, 4)) - 2009; // 自動の値と違うなら、手で決めた値
       document.getElementById("api-url").value = settings.apiUrl || "";
       document.getElementById("entry-form-url").value = settings.entryFormUrl || "";
+      var rules = settings.rules;
+      document.getElementById("rules-intro").value = rules ? rules.intro.join("\n") : "";
+      document.getElementById("rules-heading").value = rules ? rules.heading : "";
+      document.getElementById("rules-changes").value = rules ? rules.changes.join("\n") : "";
       var radio = document.querySelector('input[name="courts"][value="' + settings.courts + '"]');
       if (radio) radio.checked = true;
       var modeRadio = document.querySelector('input[name="mode"][value="' + settings.mode + '"]');
@@ -223,9 +253,20 @@
         '  "mode": ' + JSON.stringify(settings.mode) + ",",
         '  "courts": ' + settings.courts + ",",
         '  "apiUrl": ' + JSON.stringify(settings.apiUrl) + ",",
-        '  "entryFormUrl": ' + JSON.stringify(settings.entryFormUrl) + ",",
-        '  "wins": {'
+        '  "entryFormUrl": ' + JSON.stringify(settings.entryFormUrl) + ","
       ];
+      if (settings.rules) {
+        lines.push('  "rules": {', '    "intro": [');
+        settings.rules.intro.forEach(function (item, index) {
+          lines.push("      " + JSON.stringify(item) + (index < settings.rules.intro.length - 1 ? "," : ""));
+        });
+        lines.push("    ],", '    "heading": ' + JSON.stringify(settings.rules.heading) + ",", '    "changes": [');
+        settings.rules.changes.forEach(function (item, index) {
+          lines.push("      " + JSON.stringify(item) + (index < settings.rules.changes.length - 1 ? "," : ""));
+        });
+        lines.push("    ]", "  },");
+      }
+      lines.push('  "wins": {');
       var keys = ROUND_ITEMS.map(function (item) { return item.key; });
       keys.forEach(function (key, index) {
         lines.push("    " + JSON.stringify(key) + ": " + settings.wins[key] + (index < keys.length - 1 ? "," : ""));
@@ -304,6 +345,9 @@
       });
     });
     winsGrid.addEventListener("change", refreshOutput);
+    ["rules-intro", "rules-heading", "rules-changes"].forEach(function (id) {
+      document.getElementById(id).addEventListener("input", refreshOutput);
+    });
     document.getElementById("api-url").addEventListener("input", refreshOutput);
     document.getElementById("entry-form-url").addEventListener("input", refreshOutput);
 

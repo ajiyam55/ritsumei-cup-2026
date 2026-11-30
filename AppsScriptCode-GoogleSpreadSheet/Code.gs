@@ -77,6 +77,7 @@ const CURRENT_MATCH_CACHE_KEY = "current_match";
 const NEXT_MATCH_VISIBLE_PROPERTY = "nextMatchNamesVisible";
 const TOURNAMENT_PUBLISHED_PROPERTY = "tournamentPublished"; // トーナメント表の公開/非公開(未設定なら非公開)
 const ENTRY_OPEN_PROPERTY = "entryOpen"; // 応募の公開/非公開(未設定なら非公開)。サイト公開後に管理画面から切り替える
+const SEATS_VISIBLE_PROPERTY = "seatsVisible"; // 座席表の表示/非表示(未設定なら非表示=準備中)
 const RESULTS_PUBLISHED_PROPERTY = "resultsPublished"; // 結果発表の公開/非公開(未設定なら非公開)
 const RESULTS_PROPERTY = "results";                    // 結果発表の中身(1〜3位と企業賞)をJSONで保存
 const MAX_AWARDS = 30;
@@ -329,7 +330,8 @@ function getSiteFlags() {
     entryOpen: isEntryOpen(),
     tournamentPublished: isTournamentPublished(),
     namesVisible: isNextMatchVisible(),
-    resultsPublished: isResultsPublished()
+    resultsPublished: isResultsPublished(),
+    seatsVisible: isSeatsVisible()
   };
   // 結果発表の中身は、公開中のときだけ一緒に返す(index が1回のAPI呼び出しで済むように、ここに同梱)
   if (payload.resultsPublished) payload.results = readResults();
@@ -347,6 +349,15 @@ function isEntryOpen() {
 
 function setEntryOpen(open) {
   PropertiesService.getScriptProperties().setProperty(ENTRY_OPEN_PROPERTY, open ? "true" : "false");
+  clearFlagsCache();
+}
+
+function isSeatsVisible() {
+  return PropertiesService.getScriptProperties().getProperty(SEATS_VISIBLE_PROPERTY) === "true"; // 未設定なら準備中
+}
+
+function setSeatsVisible(visible) {
+  PropertiesService.getScriptProperties().setProperty(SEATS_VISIBLE_PROPERTY, visible ? "true" : "false");
   clearFlagsCache();
 }
 
@@ -944,6 +955,12 @@ function doPost(event) {
       return jsonOutput({ ok: true, entryOpen: Boolean(body.open) });
     }
 
+    // 座席表の表示/準備中
+    if (body.action === "setSeatsVisible") {
+      setSeatsVisible(Boolean(body.visible));
+      return jsonOutput({ ok: true, seatsVisible: Boolean(body.visible) });
+    }
+
     // 結果発表の公開/非公開
     if (body.action === "setResultsPublished") {
       setResultsPublished(Boolean(body.published));
@@ -994,6 +1011,12 @@ function doPost(event) {
       const layoutPayload = buildTournamentPayload(SpreadsheetApp.getActiveSpreadsheet(), targetLeague);
       if (!layoutPayload.error) putCache(targetLeague, layoutPayload);
       return jsonOutput({ ok: true, league: targetLeague, data: layoutPayload });
+    }
+
+    // ここまでに当てはまらない action は、スコア保存として扱わずに断る
+    // (古いCode.gsのままだと、新しい画面の操作がスコア保存と取り違えられるため)
+    if (body.action) {
+      return jsonOutput({ error: `Unknown action: ${body.action}` });
     }
 
     const league = normalizeLeague(body.league);

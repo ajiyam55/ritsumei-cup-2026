@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>座席表 - 立命杯2026</title>
-  <script src="js/settings.js?v=20261126"></script>
+  <script src="js/settings.js?v=20261202"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -76,7 +76,7 @@
     .hint { margin-top: 4px; color: var(--muted); font-size: 0.8rem; }
   </style>
 </head>
-<body>
+<body data-needs-flags>
   <a class="back-button" href="index.html">← 戻る</a>
   <main class="page">
     <div class="page-header">
@@ -90,6 +90,8 @@
   <script>
     // 座席表のPDFの場所。毎年、新しいPDFを置いたら、ここだけ直してください。
     const SEAT_PDF = "documents/座席表.pdf";
+    // 表示用のURL。1分ごとに変わるので、PDFを差し替えたあとに古いものが残りにくい
+    const SEAT_PDF_FRESH = SEAT_PDF + "?t=" + Math.floor(Date.now() / 60000);
 
     document.getElementById("open-pdf").href = SEAT_PDF;
 
@@ -128,10 +130,18 @@
     }
 
     async function start() {
+      // 大会設定(API)の座席表が「準備中」のあいだは、「準備中」だけ出してPDFは読み込まない(読めないときも準備中)
+      try { await window.RRST_SETTINGS_READY; await window.RRST_FLAGS_READY; } catch (ignore) { /* 読めなければ準備中 */ }
+      if (!window.RRST_FLAGS || window.RRST_FLAGS.seatsVisible !== true) {
+        document.querySelector(".tools").style.display = "none";
+        document.querySelector(".hint").style.display = "none";
+        sheets.innerHTML = '<p class="message">座席表は準備中です。<br>公開まで、もうしばらくお待ちください。</p>';
+        return;
+      }
       if (typeof pdfjsLib === "undefined") { showMessage("表示用の部品を読み込めませんでした。"); return; }
       pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
       try {
-        pdfDoc = await pdfjsLib.getDocument(SEAT_PDF).promise;
+        pdfDoc = await pdfjsLib.getDocument(SEAT_PDF_FRESH).promise;
         await renderAll();
       } catch (error) {
         console.error("座席表PDFの読み込みエラー:", error);

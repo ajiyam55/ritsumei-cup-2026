@@ -64,6 +64,8 @@
   .field { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 8px 0; }
   .field + .field { border-top: 1px solid var(--line); }
   .field > label, .field > .label { flex: 0 0 9.5em; font-weight: bold; font-size: 0.92rem; }
+  .field > .sub-field { flex: 1 1 100%; margin-top: 6px; font-size: 0.85rem; }
+  .field > textarea { flex: 1 1 100%; min-height: 9em; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; font: inherit; font-size: 0.85rem; line-height: 1.6; }
   .field .hint { flex-basis: 100%; margin-left: 0; color: var(--muted); font-size: 0.78rem; line-height: 1.6; }
 
   input[type="date"], select {
