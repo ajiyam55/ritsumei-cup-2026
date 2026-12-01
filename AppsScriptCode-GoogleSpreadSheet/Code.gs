@@ -869,9 +869,10 @@ function onEdit() {
   } catch (ignore) { /* 編集の邪魔をしない */ }
 }
 
-function getCurrentMatchData() {
+// forAdmin=true(管理者ページ用): 伏せ字にせず本当の名前を返し、キャッシュも使わない・書かない
+function getCurrentMatchData(forAdmin) {
   // 100人規模が同時にポーリングしても毎回シートを読みに行かないよう、短時間キャッシュする
-  const cached = CacheService.getScriptCache().get(CURRENT_MATCH_CACHE_KEY);
+  const cached = forAdmin ? null : CacheService.getScriptCache().get(CURRENT_MATCH_CACHE_KEY);
   if (cached) {
     return ContentService.createTextOutput(cached).setMimeType(ContentService.MimeType.JSON);
   }
@@ -997,11 +998,13 @@ function getCurrentMatchData() {
   const payload = {
     namesVisible,
     courts: {
-      A: redactCourtIfNeeded(buildCourt("A", currentA), namesVisible),
-      B: redactCourtIfNeeded(buildCourt("B", currentB), namesVisible),
-      C: redactCourtIfNeeded(buildCourt("C", currentC), namesVisible)
+      A: redactCourtIfNeeded(buildCourt("A", currentA), namesVisible || forAdmin),
+      B: redactCourtIfNeeded(buildCourt("B", currentB), namesVisible || forAdmin),
+      C: redactCourtIfNeeded(buildCourt("C", currentC), namesVisible || forAdmin)
     }
   };
+
+  if (forAdmin) return jsonOutput(payload);
 
   try {
     const text = JSON.stringify(payload);
@@ -1110,6 +1113,11 @@ function doPost(event) {
     // ログイン時のパスワード確認だけ
     if (body.action === "verify") {
       return jsonOutput({ ok: true });
+    }
+
+    // 管理者ページの「次の試合」: 伏せ字の設定に関係なく、いつも本当の名前を返す(ログイン必須)
+    if (body.action === "getCurrentMatchAdmin") {
+      return getCurrentMatchData(true);
     }
 
     // 「次の試合」欄の対戦カード(名前・番号)の表示/非表示切り替え

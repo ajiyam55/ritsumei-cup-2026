@@ -320,6 +320,19 @@
         </div>`;
       }
 
+      // 伏せているときは、数字も名前も出さず、線と「待機」の文字だけ
+      if (!adminSeesAll && (data.hidden === true || currentNamesVisible === false)) {
+        return `<div class="court" data-court="${court.key.toLowerCase()}">
+          <div class="court-head">
+            <h2>${court.label}</h2>
+          </div>
+          <p class="roster">&nbsp;</p>
+          <div class="waiting-block">
+            <p class="waiting-label">待機</p>
+          </div>
+        </div>`;
+      }
+
       if (!data.currentNum) {
         return `<div class="court">
           <div class="court-head"><h2>${court.label}</h2></div>
@@ -327,9 +340,7 @@
         </div>`;
       }
 
-      const blockIndex = currentNamesVisible === false
-        ? "？"
-        : Math.ceil(Number(data.currentNum) / 3);
+      const blockIndex = Math.ceil(Number(data.currentNum) / 3);
       const rosterEntries = data.trioRoster.map(team => `${team.num}番 ${team.name}`);
 
       return `<div class="court" data-court="${court.key.toLowerCase()}">
@@ -361,12 +372,28 @@
     }
 
     async function fetchCourts() {
-      const url = new URL(API_BASE_URL);
-      url.searchParams.set("t", Date.now());
-      const response = await fetch(url.toString(), { cache: "no-store" });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const data = JSON.parse(await response.text());
-      if (data.error) throw new Error(data.error);
+      // 管理者ページでログイン済みなら、伏せ字の設定に関係なく本当の名前を取る(失敗したら通常の取得に戻る)
+      let data = null;
+      const adminToken = WANT_ADMIN ? sessionStorage.getItem(ADMIN_TOKEN_STORAGE_KEY) : null;
+      if (adminToken) {
+        try {
+          const adminResponse = await fetch(API_BASE_URL, {
+            method: "POST",
+            body: JSON.stringify({ token: adminToken, action: "getCurrentMatchAdmin" })
+          });
+          const adminData = JSON.parse(await adminResponse.text());
+          if (!adminData.error && adminData.courts) { data = adminData; adminSeesAll = true; }
+        } catch (ignore) { /* 通常の取得へ */ }
+      }
+      if (!data) {
+        adminSeesAll = false;
+        const url = new URL(API_BASE_URL);
+        url.searchParams.set("t", Date.now());
+        const response = await fetch(url.toString(), { cache: "no-store" });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        data = JSON.parse(await response.text());
+        if (data.error) throw new Error(data.error);
+      }
       if (typeof data.namesVisible === "boolean") syncVisibilityToggle(data.namesVisible);
       return data.courts || {};
     }
@@ -402,6 +429,7 @@
     const visibilityToggleWrap = document.getElementById("visibility-toggle-wrap");
     const visibilityToggle = document.getElementById("visibility-toggle");
     let currentNamesVisible = null;
+    let adminSeesAll = false; // 管理者ページでログイン済みのとき true(伏せ字にしない)
     let visibilityToggleBusy = false;
 
     function syncVisibilityToggle(namesVisible) {
