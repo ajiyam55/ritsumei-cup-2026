@@ -66,6 +66,22 @@
       <p class="status" id="res-status" role="status"></p>
     </div>
 
+    <h2>棄権した機体</h2>
+    <div class="card">
+      <p class="note" style="margin-top:0">
+        棄権した機体の番号を入れて「保存」を押すと、index.html の「出場機体」の表で、その機体の行が灰色になり、番号の前に灰色の「棄」が出ます。
+        番号は、カンマか空白で区切って入れます(例: 3, 12, 27)。取り消すときは番号を消して保存します。
+        なお、「機体一覧」シートで<b>試合番号の列がすべて空の機体は、自動で棄権(棄)</b>になります(ほかの機体に試合番号が入っているとき)。その機体は、ここに入れなくても構いません。
+        <b>表示だけが変わります。</b>トーナメント表の対戦や点数は変わらないので、不戦勝などは「トーナメント管理」で入力してください。
+      </p>
+      <div class="field">
+        <label for="withdrawn-input">棄権した機体番号</label>
+        <input type="text" id="withdrawn-input" class="url-input" inputmode="numeric" placeholder="例: 3, 12, 27" autocomplete="off">
+      </div>
+      <div class="buttons"><button type="button" id="withdrawn-save">保存</button></div>
+      <p class="status" id="withdrawn-status" role="status"></p>
+    </div>
+
     <h2>対戦の並び(人の入れ替え)</h2>
     <div class="card">
       <p class="note" style="margin-top:0">
@@ -79,7 +95,7 @@
     </div>
   </main>
 
-  <script src="js/admin-common.js?v=20261202"></script>
+  <script src="js/admin-common.js?v=20261124"></script>
   <script>
     var ROUND_ITEMS = RRST_ROUND_ITEMS;
     var escapeHtml = RRST_escapeHtml;
@@ -656,11 +672,36 @@
       }).then(function () { button.disabled = false; });
     });
 
+    // ===== 棄権した機体の入力 =====
+    var wdInput = document.getElementById("withdrawn-input");
+    var wdStatus = document.getElementById("withdrawn-status");
+    function wdMessage(text, kind) { wdStatus.textContent = text; wdStatus.className = "status" + (kind ? " is-" + kind : ""); }
+
+    function loadWithdrawn() {
+      postJson({ action: "getWithdrawn", token: RRST_ADMIN.token }).then(function (res) {
+        if (!res || !res.ok) throw new Error((res && res.error) || "読み込めませんでした");
+        wdInput.value = (res.withdrawn || []).join(", ");
+      }).catch(function (err) { wdMessage((err && err.message) || "棄権の一覧を読み込めませんでした。", "warn"); });
+    }
+
+    document.getElementById("withdrawn-save").addEventListener("click", function (event) {
+      var button = event.currentTarget;
+      button.disabled = true; wdMessage("保存中…", "");
+      postJson({ action: "setWithdrawn", token: RRST_ADMIN.token, numbers: wdInput.value }).then(function (res) {
+        if (!res || !res.ok) throw new Error((res && res.error) || "保存できませんでした");
+        wdInput.value = (res.withdrawn || []).join(", ");
+        wdMessage(res.withdrawn.length ? res.withdrawn.length + "台を棄権にしました。出場機体の表には最大20秒ほどで反映されます。" : "棄権の機体はありません。", "ok");
+      }).catch(function (err) {
+        wdMessage((err && err.message) || "通信に失敗しました。もう一度お試しください。", "warn");
+      }).then(function () { button.disabled = false; });
+    });
+
     // ログインできたら、コートごとの並びと、公開・表示の状態を読む
     function startEditor() {
       loadAll();
       loadFlags();
       loadResults();
+      loadWithdrawn();
     }
 
     renderFlags();

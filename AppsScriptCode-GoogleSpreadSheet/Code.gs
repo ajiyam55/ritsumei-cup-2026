@@ -78,13 +78,14 @@ const NEXT_MATCH_VISIBLE_PROPERTY = "nextMatchNamesVisible";
 const TOURNAMENT_PUBLISHED_PROPERTY = "tournamentPublished"; // トーナメント表の公開/非公開(未設定なら非公開)
 const ENTRY_OPEN_PROPERTY = "entryOpen"; // 応募の公開/非公開(未設定なら非公開)。サイト公開後に管理画面から切り替える
 const SEATS_VISIBLE_PROPERTY = "seatsVisible"; // 座席表の表示/非表示(未設定なら非表示=準備中)
+const WITHDRAWN_PROPERTY = "withdrawn"; // 棄権した機体番号のリスト(JSON)。出場機体の表に灰色の「棄」が出る
+const MAX_WITHDRAWN = 200;
 const RESULTS_PUBLISHED_PROPERTY = "resultsPublished"; // 結果発表の公開/非公開(未設定なら非公開)
 const RESULTS_PROPERTY = "results";                    // 結果発表の中身(1〜3位と企業賞)をJSONで保存
 const MAX_RECIPIENTS = 20; // 1つの賞の受賞者の上限
 const MAX_AWARDS = 30;
 const FLAGS_CACHE_KEY = "site_flags";
 const FLAGS_CACHE_SECONDS = 10;
-const REDACTED_TEAM = { num: "?", name: "ー" };
 
 // ---------------------------------------------------------------
 // バナー画面(banner.html)の「試合が切り替わったタイミング」の記録
@@ -315,7 +316,10 @@ function getQualifiers(aliveOnly) {
     });
   });
 
-  const payload = { generatedAt: Date.now(), alive: Boolean(aliveOnly), entrants };
+  // 棄権 = 大会設定で手入力した機体 + 「機体一覧」の試合番号がすべて空の機体(自動)
+  const withdrawn = readWithdrawn();
+  readAbsentRobots(spreadsheet).forEach(number => { if (withdrawn.indexOf(number) === -1) withdrawn.push(number); });
+  const payload = { generatedAt: Date.now(), alive: Boolean(aliveOnly), entrants, withdrawn };
   try { CacheService.getScriptCache().put(cacheKey, JSON.stringify(payload), QUALIFIERS_CACHE_SECONDS); } catch (ignore) { /* キャッシュできなくても動く */ }
   return jsonOutput(payload);
 }
@@ -380,6 +384,55 @@ function cleanText(value, max) {
 }
 
 // 保存してある内容を { podium: [{number,name} ×3], awards: [{title, recipients:[{number,name}…]}…] } の形で返す
+// 「機体一覧」で、試合番号の列(E・F列と、見出しが「N戦目」などの列)がすべて空の機体の番号 = どの試合にも出ない=欠場。
+// ほかの機体には試合番号が入っているのに、その機体だけ空のときだけ。全員が空(リーグ無しの年など)なら、誰も欠場にしない。
+function readAbsentRobots(spreadsheet) {
+  try {
+    const sheet = spreadsheet.getSheetByName("機体一覧");
+    if (!sheet) return [];
+    const values = sheet.getDataRange().getValues();
+    const matchColumns = findMatchColumns(values[0] || []);
+    let anyHasMatch = false;
+    const noMatch = [];
+    values.slice(1).forEach(row => {
+      const number = normalizeText(row[0]);
+      const name = normalizeText(row[1]);
+      if (!number && !name) return; // 空の行
+      const hasMatch = matchColumns.some(column => normalizeText(row[column]) !== "");
+      if (hasMatch) anyHasMatch = true;
+      else if (number) noMatch.push(number);
+    });
+    return anyHasMatch ? noMatch : [];
+  } catch (ignore) {
+    return []; // 読めなくても、出場機体の表は止めない
+  }
+}
+
+// 棄権した機体番号。文字列の配列で、重複なし
+function readWithdrawn() {
+  try {
+    const list = JSON.parse(PropertiesService.getScriptProperties().getProperty(WITHDRAWN_PROPERTY) || "[]");
+    return Array.isArray(list) ? list.map(item => cleanText(item, 10)).filter(Boolean) : [];
+  } catch (ignore) {
+    return [];
+  }
+}
+
+// numbers は配列でも「3, 12 27」のような文字列でもよい(カンマ・空白・読点で区切る)
+function saveWithdrawn(numbers) {
+  const source = Array.isArray(numbers) ? numbers : String(numbers || "").split(/[\s,、，]+/);
+  const seen = {};
+  const list = [];
+  source.forEach(item => {
+    const number = cleanText(item, 10);
+    if (number && !seen[number]) { seen[number] = true; list.push(number); }
+  });
+  const saved = list.slice(0, MAX_WITHDRAWN);
+  PropertiesService.getScriptProperties().setProperty(WITHDRAWN_PROPERTY, JSON.stringify(saved));
+  try { CacheService.getScriptCache().removeAll([QUALIFIERS_CACHE_KEY, QUALIFIERS_CACHE_KEY + "_alive"]); } catch (ignore) { /* 消せなくても20秒で切れる */ }
+  return saved;
+}
+
 function readResults() {
   let stored = {};
   try { stored = JSON.parse(PropertiesService.getScriptProperties().getProperty(RESULTS_PROPERTY) || "{}") || {}; } catch (ignore) { stored = {}; }
@@ -890,22 +943,8 @@ function redactCourtIfNeeded(court, namesVisible) {
   if (namesVisible) return court;
   if (!court || !court.currentNum) return court;
 
-  return {
-    currentNum: court.currentNum,
-    matches: court.matches.map(match => ({
-      num: match.num,
-      red: { ...REDACTED_TEAM },
-      blue: { ...REDACTED_TEAM },
-      current: match.current
-    })),
-    trioRoster: court.trioRoster.map(() => ({ num: "?", name: "ー", active: false })),
-    waitingRoster: court.waitingRoster.map(() => "?番 ー"),
-    waitingMatches: court.waitingMatches.map(match => ({
-      num: match.num,
-      red: { ...REDACTED_TEAM },
-      blue: { ...REDACTED_TEAM }
-    }))
-  };
+  // 試合番号・ブロック番号・機体番号・名前は1つも返さない(hidden:true だけ。画面は線と「待機」の文字だけを出す)
+  return { hidden: true, currentNum: null, matches: [], trioRoster: [], waitingRoster: [], waitingMatches: [] };
 }
 
 function isNextMatchVisible() {
@@ -969,6 +1008,14 @@ function doPost(event) {
     if (body.action === "setResultsPublished") {
       setResultsPublished(Boolean(body.published));
       return jsonOutput({ ok: true, published: Boolean(body.published) });
+    }
+
+    // 棄権した機体の一覧(読む/保存)
+    if (body.action === "getWithdrawn") {
+      return jsonOutput({ ok: true, withdrawn: readWithdrawn() });
+    }
+    if (body.action === "setWithdrawn") {
+      return jsonOutput({ ok: true, withdrawn: saveWithdrawn(body.numbers) });
     }
 
     // 結果発表の中身(管理画面で編集する用に、公開前でも読める)

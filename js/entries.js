@@ -51,8 +51,11 @@
     /* トーナメント進出者: 行を薄い黄色にして、機体番号の前にオレンジの二重丸をつける */
     .entries-table tbody tr.qualified td{background:#fff8d6}
     /* 印は、番号と同じ文字(◯)として入れる。番号と同じ大きさで拡大・縮小され、縦位置も文字なので番号と同じになる */
-    .qual-mark{color:#ee7d00;-webkit-text-stroke:.08em #ee7d00;font-weight:bold;font-size:.9em;margin-right:.2em}
-    .entries-legend{display:flex;align-items:center;margin:0 0 6px;font-size:.8rem;line-height:1.4;color:#555}
+    .qual-mark{color:#ee7d00;font-weight:bold;font-size:.9em;margin-right:.4em}
+    /* 棄権: 行を薄い灰色にして、機体番号の前に灰色の「棄」(小さめ。番号の高さの真ん中に合わせる) */
+    .entries-table tbody tr.withdrawn td{background:#eeeeee}
+    .qual-mark.withdraw-mark{color:#8a8a8a;font-size:.7em;vertical-align:.15em;margin-right:.6em}
+    .entries-legend{display:flex;flex-wrap:wrap;align-items:center;margin:0 0 6px;font-size:.8rem;line-height:1.4;color:#555}
     .entries-legend .qual-mark{flex:none;margin:0 .3em 0 0}
     @media (min-width:768px){
       .entries-frame{overflow-x:hidden}
@@ -299,6 +302,43 @@
         legendText.textContent = "= " + LEGEND_TEXT;
       }
     });
+    // 棄権した機体。行を灰色にして「棄」の印をつける。進出の印がついていたら外す
+    function setWithdrawnRow(tr) {
+      if (tr.classList.contains("withdrawn")) return false;
+      tr.classList.remove("qualified");
+      tr.classList.add("withdrawn");
+      const numTd = tr.querySelector("td.num");
+      if (numTd) {
+        const old = numTd.querySelector(".qual-mark");
+        if (old) old.remove();
+        const mark = document.createElement("span");
+        mark.className = "qual-mark withdraw-mark";
+        mark.textContent = "棄";
+        mark.title = "棄権";
+        numTd.insertBefore(mark, numTd.firstChild);
+      }
+      return true;
+    }
+
+    function showWithdrawLegend() {
+      if (!legend.querySelector(".legend-withdraw")) {
+        legend.insertAdjacentHTML("beforeend", '<span class="legend-withdraw" style="display:inline-flex;align-items:center;margin-left:1.2em"><span class="qual-mark withdraw-mark" style="margin-right:.3em">棄</span>= 棄権</span>');
+      }
+    }
+
+    // 大会設定で入力した番号(API)
+    function markWithdrawn(numbers) {
+      const set = new Set(numbers.map((n) => String(n).trim()).filter(Boolean));
+      let found = 0;
+      table.querySelectorAll("tbody tr").forEach((tr) => {
+        const num = (tr.dataset.num || "").trim();
+        if (!num || !set.has(num)) return;
+        setWithdrawnRow(tr);
+        found += 1;
+      });
+      if (found) showWithdrawLegend();
+    }
+
     Promise.resolve(window.RRST_SETTINGS_READY).then(() => {
       const api = window.RRST_SETTINGS && window.RRST_SETTINGS.apiUrl;
       if (!api) return null;
@@ -306,14 +346,16 @@
       const aliveOnly = window.RRST_SETTINGS.mode === "tournamentOnly";
       return fetch(api + (api.indexOf("?") >= 0 ? "&" : "?") + "mode=qualifiers" + (aliveOnly ? "&alive=1" : "")).then((res) => res.json());
     }).then((data) => {
-      if (!data || !Array.isArray(data.entrants)) return;
+      if (!data) return;
+      markWithdrawn(Array.isArray(data.withdrawn) ? data.withdrawn : []);
+      if (!Array.isArray(data.entrants)) return;
       const numbers = new Set(data.entrants.map((e) => String(e.number || "").trim()).filter(Boolean));
       const names = new Set(data.entrants.map((e) => String(e.name || "").trim()).filter(Boolean));
       let count = 0;
       table.querySelectorAll("tbody tr").forEach((tr) => {
         const num = (tr.dataset.num || "").trim();
         const hit = (num && numbers.has(num)) || (!num && names.has((tr.dataset.robot || "").trim()));
-        if (!hit) return;
+        if (!hit || tr.classList.contains("withdrawn")) return; // 棄権の機体には進出の印はつけない
         count += 1;
         tr.classList.add("qualified");
         const numTd = tr.querySelector("td.num");
