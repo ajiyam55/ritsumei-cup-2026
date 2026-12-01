@@ -85,7 +85,7 @@ const RESULTS_PROPERTY = "results";                    // 結果発表の中身(
 const MAX_RECIPIENTS = 20; // 1つの賞の受賞者の上限
 const MAX_AWARDS = 30;
 const FLAGS_CACHE_KEY = "site_flags";
-const FLAGS_CACHE_SECONDS = 10;
+const FLAGS_CACHE_SECONDS = 7200; // 2時間。切り替え・結果の保存時は clearFlagsCache() で即クリアされるので反映は遅れない
 
 // ---------------------------------------------------------------
 // バナー画面(banner.html)の「試合が切り替わったタイミング」の記録
