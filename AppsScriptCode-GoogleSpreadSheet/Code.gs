@@ -744,6 +744,131 @@ function findQualifier(matches, bracketSize) {
 // 現在の試合(既存のまま)
 // ---------------------------------------------------------------
 
+// ---------------------------------------------------------------
+// 現在の試合番号の自動判定
+// 「まだ判定されていない試合」のうち一番小さい番号を、コートごとに選ぶ。
+//  - 判定済み: リーグシートの総当たり表(C:E列のチェックボックス)の、2機体の交点のどちらかがONの試合
+//  - 自動スキップ: 機体一覧でその試合番号を持つ機体が2つ未満(相手が棄権・欠場)の試合
+// 判定できないとき(リーグシートがない・表が読めない)は null を返し、セルの値をそのまま使う
+// ---------------------------------------------------------------
+
+const AUTO_CURRENT_MATCH = true;
+
+function isCheckedCell(value) {
+  return value === true || normalizeText(value).toUpperCase() === "TRUE";
+}
+
+// リーグシートを読み、機体番号・名前から「ブロック番号と席(0〜2)」を引ける形にする
+function readLeagueBlocks(leagueSheet) {
+  const values = leagueSheet.getDataRange().getValues();
+  const blocks = [];
+  for (let r = 0; r < values.length; r += 1) {
+    const header = (values[r] || []).slice(0, 2);
+    if (!header.some(isBlockHeader)) continue;
+    const players = [];
+    for (let i = 0; i < MATCHES_PER_BLOCK; i += 1) {
+      const row = values[r + 2 + i];
+      if (!row) break;
+      players.push({
+        number: normalizeText(row[0]),
+        name: normalizeText(row[1]),
+        grid: [row[2], row[3], row[4]]
+      });
+    }
+    if (players.length === MATCHES_PER_BLOCK) blocks.push(players);
+  }
+  return blocks;
+}
+
+function locateInBlocks(blocks, robot) {
+  for (let b = 0; b < blocks.length; b += 1) {
+    for (let p = 0; p < blocks[b].length; p += 1) {
+      const player = blocks[b][p];
+      if (robot.number && player.number === robot.number) return { block: b, pos: p };
+    }
+  }
+  for (let b = 0; b < blocks.length; b += 1) {
+    for (let p = 0; p < blocks[b].length; p += 1) {
+      if (robot.name && blocks[b][p].name === robot.name) return { block: b, pos: p };
+    }
+  }
+  return null;
+}
+
+function computeAutoCurrentMatches(spreadsheet, dataValues) {
+  const result = { A: null, B: null, C: null };
+  try {
+    const matchColumns = findMatchColumns(dataValues[0] || []);
+    const robots = dataValues.slice(1).map(row => ({
+      number: normalizeText(row[0]),
+      name: normalizeText(row[1]),
+      ring: String(row[3] === undefined ? "" : row[3]).trim(),
+      matches: matchColumns
+        .map(column => Number(String(row[column] === undefined ? "" : row[column]).trim()))
+        .filter(n => n > 0)
+    })).filter(robot => robot.number || robot.name);
+
+    Object.keys(LEAGUE_SHEETS).forEach(ring => {
+      const sheet = spreadsheet.getSheetByName(LEAGUE_SHEETS[ring]);
+      if (!sheet) return;
+      const blocks = readLeagueBlocks(sheet);
+      if (!blocks.length) return;
+
+      const byMatch = {};
+      robots.filter(robot => robot.ring === ring).forEach(robot => {
+        robot.matches.forEach(n => { (byMatch[n] = byMatch[n] || []).push(robot); });
+      });
+      const numbers = Object.keys(byMatch).map(Number).sort((a, b) => a - b);
+
+      let current = "";
+      for (let i = 0; i < numbers.length; i += 1) {
+        const pair = byMatch[numbers[i]]
+          .slice()
+          .sort((a, b) => Number(a.number) - Number(b.number))
+          .slice(0, 2);
+        if (pair.length < 2) continue; // 相手がいない試合は自動スキップ
+        const first = locateInBlocks(blocks, pair[0]);
+        const second = locateInBlocks(blocks, pair[1]);
+        let judged = false;
+        if (first && second && first.block === second.block && first.pos !== second.pos) {
+          const grid = blocks[first.block];
+          judged = isCheckedCell(grid[first.pos].grid[second.pos]) ||
+                   isCheckedCell(grid[second.pos].grid[first.pos]);
+        }
+        if (!judged) { current = numbers[i]; break; }
+      }
+      result[ring] = current;
+    });
+  } catch (ignore) { /* 判定できなければセルの値をそのまま使う */ }
+  return result;
+}
+
+// 自動判定の結果を「現在の試合番号」シートのB2:B4に反映(変わったときだけ書く)。戻り値は各コートの現在の試合番号
+function syncCurrentMatchCells(spreadsheet, statusSheet, dataValues) {
+  const cells = { A: "B2", B: "B3", C: "B4" };
+  const out = {};
+  const auto = AUTO_CURRENT_MATCH ? computeAutoCurrentMatches(spreadsheet, dataValues) : {};
+  Object.keys(cells).forEach(ring => {
+    const range = statusSheet.getRange(cells[ring]);
+    const now = range.getValue();
+    if (auto[ring] === null || auto[ring] === undefined) { out[ring] = now; return; }
+    if (String(now) !== String(auto[ring])) range.setValue(auto[ring]);
+    out[ring] = auto[ring];
+  });
+  return out;
+}
+
+// シートを編集したら(チェックを入れたときなど)すぐ再計算する。使えない場合でも、アクセス時に再計算される
+function onEdit() {
+  try {
+    CacheService.getScriptCache().remove(CURRENT_MATCH_CACHE_KEY);
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const dataSheet = ss.getSheetByName("機体一覧");
+    const statusSheet = ss.getSheetByName("現在の試合番号");
+    if (dataSheet && statusSheet) syncCurrentMatchCells(ss, statusSheet, dataSheet.getDataRange().getValues());
+  } catch (ignore) { /* 編集の邪魔をしない */ }
+}
+
 function getCurrentMatchData() {
   // 100人規模が同時にポーリングしても毎回シートを読みに行かないよう、短時間キャッシュする
   const cached = CacheService.getScriptCache().get(CURRENT_MATCH_CACHE_KEY);
@@ -761,10 +886,11 @@ function getCurrentMatchData() {
     });
   }
 
-  const currentA = statusSheet.getRange("B2").getValue();
-  const currentB = statusSheet.getRange("B3").getValue();
-  const currentC = statusSheet.getRange("B4").getValue();
   const values = dataSheet.getDataRange().getValues();
+  const currentNow = syncCurrentMatchCells(ss, statusSheet, values);
+  const currentA = currentNow.A;
+  const currentB = currentNow.B;
+  const currentC = currentNow.C;
   const rows = values.slice(1);
 
   function teamInfo(row) {

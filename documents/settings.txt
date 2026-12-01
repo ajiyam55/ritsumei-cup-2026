@@ -2,7 +2,7 @@
   "eventDate": "2026-12-05",
   "edition": 17,
   "courts": 3,
-  "apiUrl": "https://script.google.com/macros/s/AKfycbxbgiE8r6rGVyUYyZNqr4Hcm5tG4x8sbQ0SqX-H45cHntKmfrmP2aG-nO7mdupN8YYpyg/exec",
+  "apiUrl": "https://script.google.com/macros/s/AKfycbzIaVQm3_GIVyosdNiG0JrQf2BGXROyEHnOjdhytUaXj5iE6W9hR1hXwPfXXcXfXyJz0A/exec",
   "entryFormUrl": "https://forms.gle/4FYpiQj6hGrap2pq8",
   "rules": {
     "intro": [
