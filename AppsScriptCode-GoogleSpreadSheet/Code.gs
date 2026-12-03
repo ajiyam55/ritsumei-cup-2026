@@ -67,7 +67,7 @@ const ADMIN_TOKEN = "RRST";
 const CACHE_SECONDS = 20;
 // 「現在の試合」はcall.html/index.html/banner.htmlが頻繁にポーリングする一番アクセスが多いAPIなので、
 // 短めにキャッシュしてスプレッドシートへの直接アクセス回数を減らす(秒)
-const CURRENT_MATCH_CACHE_SECONDS = 5;
+const CURRENT_MATCH_CACHE_SECONDS = 10;
 const CURRENT_MATCH_CACHE_KEY = "current_match";
 
 // 「次の試合」欄の対戦カード(機体一覧シートから取ってきた名前・番号)を、

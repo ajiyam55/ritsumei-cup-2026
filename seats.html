@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>座席表 - 立命杯2026</title>
   <script src="js/settings.js?v=20261203"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
 
@@ -81,56 +80,28 @@
   <main class="page">
     <div class="page-header">
       <h1>座席表</h1>
-      <div class="tools"><a id="open-pdf" href="#" target="_blank" rel="noopener">PDFを開く・保存</a></div>
+      <div class="tools"><a id="open-png" href="#" target="_blank" rel="noopener">画像を開く・保存</a></div>
     </div>
     <div id="sheets"><p class="message">読み込み中…</p></div>
     <p class="hint">スマホは2本指で拡大できます。</p>
   </main>
 
   <script>
-    // 座席表のPDFの場所。毎年、新しいPDFを置いたら、ここだけ直してください。
-    const SEAT_PDF = "documents/座席表.pdf";
-    // 表示用のURL。1分ごとに変わるので、PDFを差し替えたあとに古いものが残りにくい
-    const SEAT_PDF_FRESH = SEAT_PDF + "?t=" + Math.floor(Date.now() / 60000);
+    // 座席表の画像の場所。毎年、新しい画像(PNG)を置いたら、ここだけ直してください。
+    const SEAT_IMAGE = "documents/座席表.png";
+    // 表示用のURL。1分ごとに変わるので、画像を差し替えたあとに古いものが残りにくい
+    const SEAT_IMAGE_FRESH = SEAT_IMAGE + "?t=" + Math.floor(Date.now() / 60000);
 
-    document.getElementById("open-pdf").href = SEAT_PDF;
+    document.getElementById("open-png").href = SEAT_IMAGE;
 
     const sheets = document.getElementById("sheets");
-    let pdfDoc = null;
-    let renderedWidth = 0;
-    let rendering = false;
 
     function showMessage(text) {
-      sheets.innerHTML = `<p class="message">${text}<br>上の「PDFを開く・保存」から見られます。</p>`;
-    }
-
-    // ページの幅いっぱいに、くっきり描く(画面の解像度に合わせて大きく描いて縮めて表示する)
-    async function renderAll() {
-      if (!pdfDoc || rendering) return;
-      const width = sheets.clientWidth;
-      if (!width || width === renderedWidth) return;
-      rendering = true;
-      renderedWidth = width;
-      const ratio = Math.min(window.devicePixelRatio || 1, 3);
-      const canvases = [];
-      for (let n = 1; n <= pdfDoc.numPages; n += 1) {
-        const page = await pdfDoc.getPage(n);
-        const base = page.getViewport({ scale: 1 });
-        const viewport = page.getViewport({ scale: (width / base.width) * ratio });
-        const canvas = document.createElement("canvas");
-        canvas.className = "sheet";
-        canvas.width = Math.floor(viewport.width);
-        canvas.height = Math.floor(viewport.height);
-        await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
-        canvases.push(canvas);
-      }
-      sheets.replaceChildren(...canvases);
-      rendering = false;
-      if (sheets.clientWidth !== width) { renderedWidth = 0; renderAll(); } // 描いている間に画面の幅が変わったとき
+      sheets.innerHTML = `<p class="message">${text}<br>上の「画像を開く・保存」から見られます。</p>`;
     }
 
     async function start() {
-      // 大会設定(API)の座席表が「準備中」のあいだは、「準備中」だけ出してPDFは読み込まない(読めないときも準備中)
+      // 大会設定(API)の座席表が「準備中」のあいだは、「準備中」だけ出してPNGは読み込まない(読めないときも準備中)
       try { await window.RRST_SETTINGS_READY; await window.RRST_FLAGS_READY; } catch (ignore) { /* 読めなければ準備中 */ }
       if (!window.RRST_FLAGS || window.RRST_FLAGS.seatsVisible !== true) {
         document.querySelector(".tools").style.display = "none";
@@ -138,22 +109,14 @@
         sheets.innerHTML = '<p class="message">座席表は準備中です。<br>公開まで、もうしばらくお待ちください。</p>';
         return;
       }
-      if (typeof pdfjsLib === "undefined") { showMessage("表示用の部品を読み込めませんでした。"); return; }
-      pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-      try {
-        pdfDoc = await pdfjsLib.getDocument(SEAT_PDF_FRESH).promise;
-        await renderAll();
-      } catch (error) {
-        console.error("座席表PDFの読み込みエラー:", error);
-        showMessage("座席表を表示できませんでした。");
-      }
+      const image = new Image();
+      image.className = "sheet";
+      image.alt = "座席表";
+      image.onload = () => sheets.replaceChildren(image);
+      image.onerror = () => showMessage("座席表を表示できませんでした。");
+      image.src = SEAT_IMAGE_FRESH;
     }
 
-    let resizeTimer = null;
-    window.addEventListener("resize", () => {
-      clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(renderAll, 250);
-    });
     start();
   </script>
 </body>

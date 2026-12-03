@@ -31,7 +31,7 @@
 
   const style = document.createElement("style");
   style.textContent = `
-    .entries-frame{max-height:${FRAME_MAX_HEIGHT};overflow:auto;border:1px solid #d4cdd0;border-radius:10px;background:#fff;-webkit-overflow-scrolling:touch}
+    .entries-frame{max-height:${FRAME_MAX_HEIGHT};overflow:auto;overscroll-behavior:contain;border:1px solid #d4cdd0;border-radius:10px;background:#fff;-webkit-overflow-scrolling:touch}
     .entries-frame:focus-visible{outline:2px solid #7b1e24}
     .entries-table{--ez:1;border-collapse:collapse;width:max(100%,calc(${MOBILE_TABLE_WIDTH_PX}px * var(--ez)));font-size:calc(.9rem * var(--ez));line-height:1.5}
     .entries-table th,.entries-table td{padding:.55em .65em;border-bottom:1px solid #eee;text-align:left;vertical-align:top;overflow-wrap:anywhere}
