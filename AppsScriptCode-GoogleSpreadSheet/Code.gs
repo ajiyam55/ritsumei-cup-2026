@@ -580,13 +580,15 @@ function buildTournamentPayload(spreadsheet, league) {
   // ブロック数は「機体一覧」の自動集計セルを優先。取れなければ従来通りシートから判定する。
   const blockCountOverride = getBlockCountFromSource(spreadsheet, league);
   // 「トーナメント出場者」シートがあればそこから、無ければ従来のリーグシートから出場者を読む
+  const diag = {};
   const source = readEntrantSheet(
-    spreadsheet, league, LIMIT_ENTRANTS_BY_BLOCK_COUNT ? blockCountOverride : null
+    spreadsheet, league, LIMIT_ENTRANTS_BY_BLOCK_COUNT ? blockCountOverride : null, diag
   ) || readLeagueSheet(sheet, blockCountOverride);
   if (!source) {
     return { error: `出場者を読めませんでした(「${ENTRANT_SHEET_NAME}」に ${league} の列が無く、${LEAGUE_SHEETS[league]}シートも無い)` };
   }
   const result = buildBracketResult(source, getBracketLayout(league));
+  if (source.sourceSheet !== ENTRANT_SHEET_NAME && diag.reason) result.entrantSheetNote = diag.reason; // 確認用: 出場者シートを使えなかった理由
 
   // 2. FinalTournament シートから「このリーグの」スコアだけ読む
   const scoreSheet = spreadsheet.getSheetByName(SCORE_SHEET_NAME);
@@ -1470,7 +1472,11 @@ function readLeagueSheet(sheet, blockCountOverride) {
   blocks.forEach(block => { blockById[block.id] = block; });
   // 機体一覧から取れていればそれを正とする(シートにまだ代表行すら無いブロックも
   // 枠としては確保できる)。取れていなければ、見つかった中で一番大きいブロック番号を使う。
-  const blockCount = blockCountOverride || blocks.reduce((max, block) => Math.max(max, block.id), 0);
+  // 機体一覧の数字(42試合など)が大きすぎても、リーグシートに実際にあるブロックの数を超えて枠を増やさない
+  const foundMax = blocks.reduce((max, block) => Math.max(max, block.id), 0);
+  const blockCount = blockCountOverride
+    ? (foundMax > 0 ? Math.min(blockCountOverride, foundMax) : blockCountOverride)
+    : foundMax;
   const entrants = [];
   const pendingBlocks = [];
 
@@ -1538,9 +1544,10 @@ function buildBracketResult(source, layout) {
 
 // 新しい取得元: 「トーナメント出場者」シート。シートが無い・そのリーグの列が無い・
 // 出場者が1人もいないときは null を返し、従来のリーグシートに任せる。
-function readEntrantSheet(spreadsheet, league, limit) {
+function readEntrantSheet(spreadsheet, league, limit, diag) {
+  const note = text => { if (diag) diag.reason = text; };
   const sheet = spreadsheet.getSheetByName(ENTRANT_SHEET_NAME);
-  if (!sheet) return null;
+  if (!sheet) { note(`シート「${ENTRANT_SHEET_NAME}」が見つからない`); return null; }
 
   const values = sheet.getDataRange().getDisplayValues();
 
@@ -1549,11 +1556,12 @@ function readEntrantSheet(spreadsheet, league, limit) {
   let column = -1;
   for (let r = 0; r < Math.min(values.length, 5) && column < 0; r += 1) {
     for (let c = 0; c < values[r].length; c += 1) {
-      const text = normalizeText(values[r][c]).toUpperCase().replace(/リーグ$/, "");
+      // 「A」「Aリーグ」「Aコート」「A組」「Aブロック」「Aリーグ出場者」なども同じ見出しとして読む
+      const text = normalizeText(values[r][c]).toUpperCase().replace(/(リーグ|コート|組|ブロック|出場者|出場|枠)+$/, "");
       if (text === league) { headerRow = r; column = c; break; }
     }
   }
-  if (column < 0) return null;
+  if (column < 0) { note(`上から5行に、${league} の見出しが見つからない`); return null; }
 
   // 見出しの右隣に人数(14 / 14人 / 14枠)があれば、それより後ろの枠は使わない。
   // 「全42試合」のように試合数で書いてあれば、÷ MATCHES_PER_BLOCK(42 → 14)で人数にする。
@@ -1589,7 +1597,7 @@ function readEntrantSheet(spreadsheet, league, limit) {
       status: named ? "確定" : String(values[r][column + 1] || "").trim()
     });
   }
-  if (!rows.length) return null;
+  if (!rows.length) { note(`${league} の見出しは見つかったが、その列の下に名前が1つも無い(空欄・エラーのみ)`); return null; }
 
   // 枠の番号が全部そろっていて重複もないときだけ、A列の番号を使う。そうでなければ上から順に振る
   const seeds = rows.map(row => row.seed);
@@ -1629,10 +1637,12 @@ function readEntrantSheet(spreadsheet, league, limit) {
 // 見出しの横のセルから人数を読む。「14」「全14人」「14枠」「14ブロック」→ 14、「全42試合」→ 14(÷3)。読めなければ 0
 function parseCountText(value) {
   const text = normalizeText(value);
-  const people = text.match(/^全?(\d+)(人|枠|ブロック)?$/);
-  if (people) return Number(people[1]);
-  const matches = text.match(/^全(\d+)試合$/);
+  if (!text || text.length > 14) return 0; // 長い文章の中の数字は人数として読まない
+  const matches = text.match(/^全?(\d+)試合$/);
   if (matches) return Math.floor(Number(matches[1]) / MATCHES_PER_BLOCK);
+  // 「14」「全14人」「14名」「14枠」「14チーム」「14機体」「14ブロック」「14人分」など、数字が1つだけのもの
+  const people = text.match(/^(?:全|計|合計)?(\d+)(?:人|名|枠|チーム|機体|台|ブロック)?(?:分|まで)?$/);
+  if (people) return Number(people[1]);
   return 0;
 }
 

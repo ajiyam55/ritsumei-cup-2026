@@ -1,8 +1,9 @@
 {
   "eventDate": "2026-12-05",
   "edition": 17,
+  "mode": "league",
   "courts": 3,
-  "apiUrl": "https://script.google.com/macros/s/AKfycbwGfmw2K1_20fkVwoE9qo2LZCxKiVQ_PACN4HSVIUWTaUBhZd88zuDEibjmzLPz8bVF/exec",
+  "apiUrl": "https://script.google.com/macros/s/AKfycbzI_w_DwPEkq_2VpWUE5PkXWJKmYlEMzkdaA2kIdZMAqKnt_BdGNH8YQRRijUrEIVSbqA/exec",
   "entryFormUrl": "https://forms.gle/4FYpiQj6hGrap2pq8",
   "rules": {
     "intro": [
